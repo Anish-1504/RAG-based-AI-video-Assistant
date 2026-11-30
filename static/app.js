@@ -290,25 +290,40 @@ function renderGraph() {
     node.setAttribute("role", "button");
     node.setAttribute("tabindex", "0");
     node.innerHTML = `<span>${String(idx + 1).padStart(2, "0")}</span><strong>${item.name}</strong><p>${item.hint}</p>`;
-    const openPopout = () => {
+    const togglePopout = (event) => {
+      // If clicking inside the popout or on the close button, don't reopen
+      if (event?.target?.closest(".popout-close") || event?.target?.closest(".graph-popout")) {
+        return;
+      }
+      const isAlreadyActive = node.classList.contains("active");
       closeGraphPopout();
+      if (isAlreadyActive) {
+        return;
+      }
       node.classList.add("active");
       qs("#graphHint").textContent = item.hint;
       const popout = el("div", "graph-popout");
       popout.innerHTML = `
-        <button class="popout-close" aria-label="Close runtime detail">x</button>
+        <button type="button" class="popout-close" aria-label="Close runtime detail" title="Close">✕</button>
         <small>${item.signal}</small>
         <h3>${item.name}</h3>
         <p>${item.answer}</p>
       `;
-      popout.querySelector(".popout-close").addEventListener("click", closeGraphPopout);
+      // Stop clicks inside popout from bubbling to parent node
+      popout.addEventListener("click", (e) => e.stopPropagation());
+      const closeBtn = popout.querySelector(".popout-close");
+      closeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        closeGraphPopout();
+      });
       node.appendChild(popout);
     };
-    node.addEventListener("click", openPopout);
+    node.addEventListener("click", togglePopout);
     node.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        openPopout();
+        togglePopout(event);
       }
     });
     graph.appendChild(node);
@@ -537,6 +552,19 @@ async function boot() {
   });
 
   qs("#videoSearch").addEventListener("input", (event) => renderVideos(event.target.value));
+
+  // Dismiss graph popout on outside click or Escape key
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".graph-node")) {
+      closeGraphPopout();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeGraphPopout();
+    }
+  });
+
   resetChat();
 }
 
