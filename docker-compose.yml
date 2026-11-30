@@ -1,0 +1,64 @@
+services:
+  # ========================================================
+  # Floci: Lightweight, open-source local AWS emulator
+  # Listens on port 4566 (S3, SecretsManager, SSM, ECR, etc.)
+  # ========================================================
+  floci:
+    image: floci/floci:latest
+    container_name: floci-aws-local
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3,secretsmanager,ssm,cloudwatch
+      - AWS_DEFAULT_REGION=us-east-1
+    volumes:
+      - floci_data:/var/lib/floci
+    restart: unless-stopped
+
+  # ========================================================
+  # Init service: Configures local AWS resources in Floci
+  # Creates S3 bucket, uploads knowledge base, creates secrets
+  # ========================================================
+  floci-init:
+    image: amazon/aws-cli:latest
+    container_name: floci-init
+    depends_on:
+      floci:
+        condition: service_started
+    environment:
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-dummy_dev_key}
+    volumes:
+      - ./data:/data
+      - ./output.json:/data/output.json:ro
+      - ./scripts/init-floci.sh:/init-floci.sh:ro
+    entrypoint: ["/bin/sh", "/init-floci.sh"]
+
+  # ========================================================
+  # AI Video Assistant Application Container
+  # ========================================================
+  ai-video-assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-video-assistant-app
+    ports:
+      - "8080:8080"
+    environment:
+      - PORT=8080
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - AWS_ENDPOINT_URL=http://floci:4566
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - RAG_TOP_K=6
+      - RAG_MIN_SCORE=0.05
+    depends_on:
+      floci-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  floci_data:

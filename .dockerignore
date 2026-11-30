@@ -1,0 +1,33 @@
+# Version control
+.git/
+.gitignore
+
+# Python cache & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Sensitive files
+.env
+*.pem
+*.key
+
+# Archive and temporary files
+*.zip
+*.tar.gz
+*.pdf
+
+# Utility / experimental scripts not needed in production container
+generate_mas_blueprint.py
+canvas_helper.py
+test_canvas.py
+Video-to-MP3.py
+preprocess_Json.py
+process_income.py
+prompt.txt
+response.txt
+test_numbered.pdf
+test_reportlab.pdf
